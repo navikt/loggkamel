@@ -6,6 +6,8 @@ on:
       - main
     paths-ignore:
       - "*.md"
+  schedule:
+    - cron: "10 0 * * *"
 
 jobs:
   test-build-deploy:
