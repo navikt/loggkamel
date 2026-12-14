@@ -211,33 +211,33 @@ class PostgresColdStorageArchiveServiceTest {
     }
 
     @Test
-    void deleteArchivedSourceFilesFailsWhenSourceListingFails() {
+    void deleteRemoteSourceFilesFailsWhenSourceListingFails() {
         stubTask();
         StorageException failure = new StorageException(503, "listing unavailable");
         when(invalidMessageService.streamLogFilesInBackoutQueueForTask(task)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(StorageException.class, () -> service.deleteArchivedSourceFiles(task)));
+        assertSame(failure, assertThrows(StorageException.class, () -> service.deleteRemoteSourceFiles(task)));
         verify(invalidMessageService).streamLogFilesInBackoutQueueForTask(task);
         verifyNoInteractions(storage);
     }
 
     @Test
-    void deleteArchivedSourceFilesStopsWhenDeletionFails() {
+    void deleteRemoteSourceFilesStopsWhenDeletionFails() {
         stubTask();
         stubSourceFiles(EARLY_JANUARY_LOGS_FILENAME, FEBRUARY_LOGS_COMPRESSED_FILENAME);
         StorageException failure = new StorageException(503, "deletion unavailable");
         when(storage.delete(ARCHIVE_BUCKET, EARLY_JANUARY_LOGS_FILENAME)).thenThrow(failure);
 
-        assertSame(failure, assertThrows(StorageException.class, () -> service.deleteArchivedSourceFiles(task)));
+        assertSame(failure, assertThrows(StorageException.class, () -> service.deleteRemoteSourceFiles(task)));
         verify(storage, never()).delete(ARCHIVE_BUCKET, FEBRUARY_LOGS_COMPRESSED_FILENAME);
     }
 
     @Test
-    void deleteArchivedSourceFilesDeletesAllProvidedSourceFiles() {
+    void deleteRemoteSourceFilesQueueDeletesAllProvidedSourceFiles() {
         stubTask();
         stubSourceFiles(EARLY_JANUARY_LOGS_FILENAME, FEBRUARY_LOGS_COMPRESSED_FILENAME);
 
-        service.deleteArchivedSourceFiles(task);
+        service.deleteRemoteSourceFiles(task);
 
         verify(storage).delete(ARCHIVE_BUCKET, EARLY_JANUARY_LOGS_FILENAME);
         verify(storage).delete(ARCHIVE_BUCKET, FEBRUARY_LOGS_COMPRESSED_FILENAME);

@@ -159,7 +159,7 @@ class ScheduledColdStorageTransferTest {
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService, never()).deleteArchivedSourceFiles(any());
+        verify(postgresArchiveService, never()).deleteRemoteSourceFiles(any());
         verifyNoInteractions(uploader);
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
     }
@@ -204,7 +204,7 @@ class ScheduledColdStorageTransferTest {
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService, never()).deleteArchivedSourceFiles(any());
+        verify(postgresArchiveService, never()).deleteRemoteSourceFiles(any());
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
         verify(metrics).incrementColdStorageFailure();
         verifyNoMoreInteractions(metrics);
@@ -219,11 +219,11 @@ class ScheduledColdStorageTransferTest {
         var archives = archives(DB_NAME_1, false);
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1)).thenReturn(archives);
         doThrow(new IllegalStateException("deletion failure sentinel")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
         verify(metrics).incrementColdStorageFailure();
         verifyNoMoreInteractions(metrics);
@@ -238,7 +238,7 @@ class ScheduledColdStorageTransferTest {
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, true));
         doThrow(new IllegalStateException("deletion failed")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
@@ -259,7 +259,7 @@ class ScheduledColdStorageTransferTest {
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO2))
                 .thenReturn(archives(DB_NAME_2, false));
         doThrow(new IllegalStateException("first deletion failed")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
@@ -339,7 +339,7 @@ class ScheduledColdStorageTransferTest {
 
         var order = inOrder(uploader, postgresArchiveService);
         order.verify(uploader).uploadLocalFilesToArchiveBucket(auditloggTaskDTO1, firstArchives.archivePaths());
-        order.verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        order.verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(metrics).incrementColdStorageSuccess();
         verifyNoMoreInteractions(metrics);
     }
@@ -356,7 +356,7 @@ class ScheduledColdStorageTransferTest {
 
         var order = inOrder(postgresArchiveService, tasks);
         order.verify(postgresArchiveService).createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1);
-        order.verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        order.verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         order.verify(tasks).setBackfillStatus(
                 DB_NAME_1, TeknologiEnum.POSTGRESQL, BackfillStatus.COLD_STORAGE_COMPLETED);
         verify(metrics).incrementColdStorageSuccess();
@@ -374,7 +374,7 @@ class ScheduledColdStorageTransferTest {
         scheduler.transferColdStorageLogsForEligibleTasks();
 
         verify(uploader).uploadLocalFilesToArchiveBucket(auditloggTaskDTO1, List.of());
-        verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(tasks).setBackfillStatus(
                 DB_NAME_1, TeknologiEnum.POSTGRESQL, BackfillStatus.COLD_STORAGE_COMPLETED);
         verify(metrics).incrementColdStorageSuccess();

@@ -84,7 +84,7 @@ public class ScheduledColdStorageTransfer {
             uploader.uploadLocalFilesToArchiveBucket(task, archives.archivePaths());
             if (task.getTeknologi() == TeknologiEnum.POSTGRESQL) {
                 stage = "source deletion";
-                postgresArchiveService.deleteArchivedSourceFiles(task);
+                postgresArchiveService.deleteRemoteSourceFiles(task);
             }
             stage = "task completion";
             auditloggTaskService.setBackfillStatus(

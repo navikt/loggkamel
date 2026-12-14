@@ -87,7 +87,7 @@ public class PostgresColdStorageArchiveService {
         }
     }
 
-    public void deleteArchivedSourceFiles(AuditloggTaskDTO task) {
+    public void deleteRemoteSourceFiles(AuditloggTaskDTO task) {
         validateTaskIsPostgresAndRequestsColdStorage(task);
         try (var sourceFiles = invalidMessageService.streamLogFilesInBackoutQueueForTask(task)) {
             var iterator = sourceFiles.iterator();
