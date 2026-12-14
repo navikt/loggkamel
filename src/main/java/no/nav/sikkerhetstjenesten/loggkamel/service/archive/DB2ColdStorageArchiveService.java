@@ -22,13 +22,7 @@ import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -59,11 +53,16 @@ public class DB2ColdStorageArchiveService {
         validateTaskIsDB2AndRequestsColdStorage(task);
         String dbName = task.getDbname();
 
-        Path tempLocalArchiveStorageDirectory;
+        Path temporaryLocalArchiveDirectory;
         try {
-            tempLocalArchiveStorageDirectory = Files.createTempDirectory(TEMP_DIRECTORY_PREFIX);
+            temporaryLocalArchiveDirectory = Files.createTempDirectory(TEMP_DIRECTORY_PREFIX);
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to prepare monthly cold-storage archives", exception);
+        }
+
+        //Exit without making local files if we know the database does not want any logs
+        if (!task.getLoggingLeseoperasjoner() && !task.getLoggingEndringer()) {
+            return new TemporaryLocalArchive(temporaryLocalArchiveDirectory, Collections.emptyList());
         }
 
         Map<YearMonth, Path> archivesByMonth = new TreeMap<>();
@@ -72,16 +71,16 @@ public class DB2ColdStorageArchiveService {
             LocalDateTime coldStoragePeriodEndDate = updated.atZone(appZoneId).toLocalDate().atTime(LocalTime.MAX);
             if (!coldStoragePeriodEndDate.isBefore(COLD_STORAGE_PERIOD_START_DATE.atStartOfDay())) {
                 try (MonthlyArchiveWriter writer = new MonthlyArchiveWriter(
-                        tempLocalArchiveStorageDirectory, dbName, objectMapper, archivesByMonth)) {
+                        temporaryLocalArchiveDirectory, dbName, objectMapper, archivesByMonth)) {
                     fetchAndWritePacketsInDateRangeAsMonthlyZipFiles(dbName, COLD_STORAGE_PERIOD_START_DATE.atStartOfDay(), coldStoragePeriodEndDate, writer);
                 }
             }
-            return new TemporaryLocalArchive(tempLocalArchiveStorageDirectory, new ArrayList<>(archivesByMonth.values()));
+            return new TemporaryLocalArchive(temporaryLocalArchiveDirectory, new ArrayList<>(archivesByMonth.values()));
         } catch (IOException exception) {
-            cleanupAfterFailure(tempLocalArchiveStorageDirectory);
+            cleanupAfterFailure(temporaryLocalArchiveDirectory);
             throw new IllegalStateException("Unable to create monthly cold-storage archives", exception);
         } catch (RuntimeException exception) {
-            cleanupAfterFailure(tempLocalArchiveStorageDirectory);
+            cleanupAfterFailure(temporaryLocalArchiveDirectory);
             throw exception;
         }
     }

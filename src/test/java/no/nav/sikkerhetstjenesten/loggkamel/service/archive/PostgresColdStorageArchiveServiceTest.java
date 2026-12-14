@@ -90,6 +90,16 @@ class PostgresColdStorageArchiveServiceTest {
     }
 
     @Test
+    void createLocalArchiveReturnsEmptyArchiveOnInactiveTask() {
+        stubInactiveTask();
+
+        try (TemporaryLocalArchive archive = service.createLocalArchiveOfColdStorageLogs(task)) {
+            assertTrue(archive.archivePaths().isEmpty());
+            verifyNoInteractions(storage, invalidMessageService);
+        }
+    }
+
+    @Test
     void createLocalArchiveFailsWhenSourceListingFails() {
         stubTask();
         StorageException failure = new StorageException(503, "listing unavailable");
@@ -246,6 +256,15 @@ class PostgresColdStorageArchiveServiceTest {
     private void stubTask() {
         when(task.getTeknologi()).thenReturn(TeknologiEnum.POSTGRESQL);
         when(task.getBackfill()).thenReturn(BackfillStatus.COLD_STORAGE_REQUESTED);
+        lenient().when(task.getLoggingEndringer()).thenReturn(true);
+        lenient().when(task.getLoggingLeseoperasjoner()).thenReturn(true);
+    }
+
+    private void stubInactiveTask() {
+        when(task.getTeknologi()).thenReturn(TeknologiEnum.POSTGRESQL);
+        when(task.getBackfill()).thenReturn(BackfillStatus.COLD_STORAGE_REQUESTED);
+        when(task.getLoggingEndringer()).thenReturn(false);
+        when(task.getLoggingLeseoperasjoner()).thenReturn(false);
     }
 
     private void stubArchiveFiles(String... filenames) {
