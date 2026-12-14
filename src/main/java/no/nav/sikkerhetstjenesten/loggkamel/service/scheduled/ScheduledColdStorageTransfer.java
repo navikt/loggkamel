@@ -59,7 +59,7 @@ public class ScheduledColdStorageTransfer {
     }
 
     void transferColdStorageLogsForEligibleTasks() {
-        var tasks = auditloggTaskService.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED);
+        var tasks = auditloggTaskService.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED);
         log.info("Starting scheduled cold-storage transfers for {} requested tasks", tasks.size());
         for (AuditloggTaskDTO task : tasks) {
             if (task.getTeknologi() != TeknologiEnum.DB2 && task.getTeknologi() != TeknologiEnum.POSTGRESQL) {

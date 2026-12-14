@@ -343,60 +343,20 @@ class AuditloggTaskServiceTest {
         when(adapter.findTasksByBackfillStatuses(List.of(BackfillStatus.BACKFILL_REQUESTED)))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
-        assertEquals(Collections.emptyList(), service.findActiveTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
+        assertEquals(Collections.emptyList(), service.findTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
         verify(auditloggTaskDTO1, never()).getDiscardLogs();
         verify(auditloggTaskDTO1, never()).getLoggingLeseoperasjoner();
         verify(auditloggTaskDTO1, never()).getLoggingEndringer();
     }
 
     @Test
-    void findActiveTasksByBackfillStatusFiltersDiscardedTasks() {
+    void findActiveTasksByBackfillStatus_happyPath() {
         when(auditloggTaskDTO1.getFiksa()).thenReturn(true);
-        when(auditloggTaskDTO1.getDiscardLogs()).thenReturn(true);
-        when(adapter.findTasksByBackfillStatuses(List.of(BackfillStatus.COLD_STORAGE_REQUESTED)))
-                .thenReturn(List.of(auditloggTaskDTO1));
-
-        assertEquals(Collections.emptyList(), service.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED));
-        verify(auditloggTaskDTO1, never()).getLoggingLeseoperasjoner();
-        verify(auditloggTaskDTO1, never()).getLoggingEndringer();
-    }
-
-    @Test
-    void findActiveTasksByBackfillStatusFiltersTasksWithoutEitherLoggingCategory() {
-        when(auditloggTaskDTO1.getFiksa()).thenReturn(true);
-        when(auditloggTaskDTO1.getDiscardLogs()).thenReturn(false);
-        when(auditloggTaskDTO1.getLoggingLeseoperasjoner()).thenReturn(false);
-        when(auditloggTaskDTO1.getLoggingEndringer()).thenReturn(false);
-        when(adapter.findTasksByBackfillStatuses(List.of(BackfillStatus.BACKFILL_REQUESTED)))
-                .thenReturn(List.of(auditloggTaskDTO1));
-
-        assertEquals(Collections.emptyList(), service.findActiveTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
-    }
-
-    @Test
-    void findActiveTasksByBackfillStatusKeepsTasksWithOnlyReadLogging() {
-        when(auditloggTaskDTO1.getFiksa()).thenReturn(true);
-        when(auditloggTaskDTO1.getDiscardLogs()).thenReturn(false);
-        when(auditloggTaskDTO1.getLoggingLeseoperasjoner()).thenReturn(true);
         when(adapter.findTasksByBackfillStatuses(List.of(BackfillStatus.BACKFILL_REQUESTED)))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
         assertEquals(List.of(auditloggTaskDTO1),
-                service.findActiveTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
-        verify(auditloggTaskDTO1, never()).getLoggingEndringer();
-    }
-
-    @Test
-    void findActiveTasksByBackfillStatusKeepsTasksWithOnlyWriteLogging() {
-        when(auditloggTaskDTO1.getFiksa()).thenReturn(true);
-        when(auditloggTaskDTO1.getDiscardLogs()).thenReturn(false);
-        when(auditloggTaskDTO1.getLoggingLeseoperasjoner()).thenReturn(false);
-        when(auditloggTaskDTO1.getLoggingEndringer()).thenReturn(true);
-        when(adapter.findTasksByBackfillStatuses(List.of(BackfillStatus.COLD_STORAGE_REQUESTED)))
-                .thenReturn(List.of(auditloggTaskDTO1));
-
-        assertEquals(List.of(auditloggTaskDTO1),
-                service.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED));
+                service.findTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
     }
 
     @Test
@@ -433,7 +393,7 @@ class AuditloggTaskServiceTest {
                 .thenReturn(List.of(db2Task, postgresqlTask));
 
         assertEquals(List.of(db2Task, postgresqlTask),
-                service.findActiveTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
+                service.findTasksByBackfillStatus(BackfillStatus.BACKFILL_REQUESTED));
         verify(adapter).findTasksByBackfillStatuses(List.of(BackfillStatus.BACKFILL_REQUESTED));
     }
 

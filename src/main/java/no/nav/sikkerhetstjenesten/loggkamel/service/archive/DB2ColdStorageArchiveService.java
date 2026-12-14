@@ -61,7 +61,7 @@ public class DB2ColdStorageArchiveService {
         }
 
         //Exit without making local files if we know the database does not want any logs
-        if (!task.getLoggingLeseoperasjoner() && !task.getLoggingEndringer()) {
+        if (task.getDiscardLogs() || (!task.getLoggingLeseoperasjoner() && !task.getLoggingEndringer())) {
             return new TemporaryLocalArchive(temporaryLocalArchiveDirectory, Collections.emptyList());
         }
 
