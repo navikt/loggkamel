@@ -47,14 +47,20 @@ public class PostgresColdStorageArchiveService {
 
     public TemporaryLocalArchive createLocalArchiveOfColdStorageLogs(AuditloggTaskDTO task) {
         validateTaskIsPostgresAndRequestsColdStorage(task);
-        Path temporaryDirectory;
+        Path temporaryLocalArchiveDirectory;
         try {
-            temporaryDirectory = Files.createTempDirectory(TEMP_DIRECTORY_PREFIX);
+            temporaryLocalArchiveDirectory = Files.createTempDirectory(TEMP_DIRECTORY_PREFIX);
         } catch (IOException exception) {
             throw new IllegalStateException("Unable to prepare monthly cold-storage archives", exception);
         }
 
         List<Path> archivePaths = new ArrayList<>();
+
+        //Exit without making local files if we know the database does not want any logs
+        if (task.getDiscardLogs() || (!task.getLoggingLeseoperasjoner() && !task.getLoggingEndringer())) {
+            return new TemporaryLocalArchive(temporaryLocalArchiveDirectory, archivePaths);
+        }
+
         // GCP guarantees ordering, we enforce it locally. Log files will be sorted from earliest to latest
         try (var sourceFiles = invalidMessageService.streamLogFilesInBackoutQueueForTask(task).sorted(Comparator.comparing(Blob::getName))) {
             var iterator = sourceFiles.iterator();
@@ -62,7 +68,7 @@ public class PostgresColdStorageArchiveService {
             // Outer loop iterates over each month with files, inner loop iterates over all files for the current month
             while (nextFile != null) {
                 YearMonth month = monthOfFileDerivedFromFilename(nextFile);
-                Path archivePath = temporaryDirectory.resolve(
+                Path archivePath = temporaryLocalArchiveDirectory.resolve(
                         month.format(MONTH_FORMAT) + "-loggkamel-" + task.getDbname() + ".zip");
                 try (var zip = new ZipOutputStream(Files.newOutputStream(archivePath))) {
                     do {
@@ -77,17 +83,17 @@ public class PostgresColdStorageArchiveService {
                 }
                 archivePaths.add(archivePath);
             }
-            return new TemporaryLocalArchive(temporaryDirectory, archivePaths);
+            return new TemporaryLocalArchive(temporaryLocalArchiveDirectory, archivePaths);
         } catch (IOException exception) {
-            new TemporaryLocalArchive(temporaryDirectory, List.of()).close();
+            new TemporaryLocalArchive(temporaryLocalArchiveDirectory, List.of()).close();
             throw new IllegalStateException("Unable to create monthly cold-storage archives", exception);
         } catch (RuntimeException exception) {
-            new TemporaryLocalArchive(temporaryDirectory, List.of()).close();
+            new TemporaryLocalArchive(temporaryLocalArchiveDirectory, List.of()).close();
             throw exception;
         }
     }
 
-    public void deleteArchivedSourceFiles(AuditloggTaskDTO task) {
+    public void deleteRemoteSourceFiles(AuditloggTaskDTO task) {
         validateTaskIsPostgresAndRequestsColdStorage(task);
         try (var sourceFiles = invalidMessageService.streamLogFilesInBackoutQueueForTask(task)) {
             var iterator = sourceFiles.iterator();

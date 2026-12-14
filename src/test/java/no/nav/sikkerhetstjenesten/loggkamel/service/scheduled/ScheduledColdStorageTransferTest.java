@@ -89,7 +89,7 @@ class ScheduledColdStorageTransferTest {
 
     @Test
     void emptyTaskListDoesNothing() {
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of());
         when(locks.runIfLockAcquired(eq(COLD_STORAGE_LOCK_KEY), any(Runnable.class))).thenAnswer(invocation -> {
             invocation.getArgument(1, Runnable.class).run();
@@ -98,14 +98,14 @@ class ScheduledColdStorageTransferTest {
 
         scheduler.transferRequestedColdStorage();
 
-        verify(tasks).findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED);
+        verify(tasks).findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED);
         verifyNoInteractions(metrics);
     }
 
     @Test
     void skipsUnsupportedTechnologyWithoutChangingTaskStatus() {
         when(auditloggTaskDTO1.getTeknologi()).thenReturn(TeknologiEnum.ORACLE);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
         scheduler.transferColdStorageLogsForEligibleTasks();
@@ -117,7 +117,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void archiveFailureCountsOnceWithoutUploadingOrCompleting() {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
         when(db2ArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
@@ -135,7 +135,7 @@ class ScheduledColdStorageTransferTest {
     void routesPostgresTasksToPostgresArchiveStrategy() {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
         when(auditloggTaskDTO1.getTeknologi()).thenReturn(TeknologiEnum.POSTGRESQL);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenThrow(new IllegalStateException("generation failed sentinel"));
@@ -152,14 +152,14 @@ class ScheduledColdStorageTransferTest {
     @Test
     void doesNotDeleteSourcesWhenArchiveGenerationFails() {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenThrow(new IllegalStateException("generation failed sentinel"));
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService, never()).deleteArchivedSourceFiles(any());
+        verify(postgresArchiveService, never()).deleteRemoteSourceFiles(any());
         verifyNoInteractions(uploader);
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
     }
@@ -169,7 +169,7 @@ class ScheduledColdStorageTransferTest {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
         when(auditloggTaskDTO2.getDbname()).thenReturn(DB_NAME_2);
         when(auditloggTaskDTO2.getTeknologi()).thenReturn(TeknologiEnum.DB2);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1, auditloggTaskDTO2));
 
         var firstArchives = archives(DB_NAME_1, false);
@@ -195,7 +195,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void doesNotDeleteSourcesWhenUploadFails() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         var archives = archives(DB_NAME_1, false);
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1)).thenReturn(archives);
@@ -204,7 +204,7 @@ class ScheduledColdStorageTransferTest {
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService, never()).deleteArchivedSourceFiles(any());
+        verify(postgresArchiveService, never()).deleteRemoteSourceFiles(any());
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
         verify(metrics).incrementColdStorageFailure();
         verifyNoMoreInteractions(metrics);
@@ -214,16 +214,16 @@ class ScheduledColdStorageTransferTest {
     @Test
     void passesPostgresTaskToSourceDeletion() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         var archives = archives(DB_NAME_1, false);
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1)).thenReturn(archives);
         doThrow(new IllegalStateException("deletion failure sentinel")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
-        verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(tasks, never()).setBackfillStatus(anyString(), any(), any());
         verify(metrics).incrementColdStorageFailure();
         verifyNoMoreInteractions(metrics);
@@ -233,12 +233,12 @@ class ScheduledColdStorageTransferTest {
     @Test
     void postgresSourceDeletionFailureLeavesTaskRequested() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, true));
         doThrow(new IllegalStateException("deletion failed")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
@@ -252,14 +252,14 @@ class ScheduledColdStorageTransferTest {
     void deletionFailureAllowsNextTask() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
         postgresTask(auditloggTaskDTO2, DB_NAME_2);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1, auditloggTaskDTO2));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, false));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO2))
                 .thenReturn(archives(DB_NAME_2, false));
         doThrow(new IllegalStateException("first deletion failed")).when(postgresArchiveService)
-                .deleteArchivedSourceFiles(auditloggTaskDTO1);
+                .deleteRemoteSourceFiles(auditloggTaskDTO1);
 
         scheduler.transferColdStorageLogsForEligibleTasks();
 
@@ -274,7 +274,7 @@ class ScheduledColdStorageTransferTest {
     void failuresAreCountedOncePerTaskOnEachRun() {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
         when(auditloggTaskDTO2.getDbname()).thenReturn(DB_NAME_2);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1, auditloggTaskDTO2));
 
         when(db2ArchiveService.createLocalArchiveOfColdStorageLogs(any(AuditloggTaskDTO.class)))
@@ -295,7 +295,7 @@ class ScheduledColdStorageTransferTest {
     void completesOnlyAfterAllArchivesAreUploadedAndCleansFiles() throws IOException {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
         when(auditloggTaskDTO1.getTeknologi()).thenReturn(TeknologiEnum.DB2);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
         var archives = archives(DB_NAME_1, false);
@@ -314,7 +314,7 @@ class ScheduledColdStorageTransferTest {
     void emptyExportStillCompletesSuccessfully() throws IOException {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
         when(auditloggTaskDTO1.getTeknologi()).thenReturn(TeknologiEnum.DB2);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(db2ArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, true));
@@ -330,7 +330,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void uploadsAllArchivesBeforeDeletingAnySource() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         var firstArchives = archives(DB_NAME_1, false);
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1)).thenReturn(firstArchives);
@@ -339,7 +339,7 @@ class ScheduledColdStorageTransferTest {
 
         var order = inOrder(uploader, postgresArchiveService);
         order.verify(uploader).uploadLocalFilesToArchiveBucket(auditloggTaskDTO1, firstArchives.archivePaths());
-        order.verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        order.verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(metrics).incrementColdStorageSuccess();
         verifyNoMoreInteractions(metrics);
     }
@@ -347,7 +347,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void updatesTaskStatusOnlyAfterSourceDeletion() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, false));
@@ -356,7 +356,7 @@ class ScheduledColdStorageTransferTest {
 
         var order = inOrder(postgresArchiveService, tasks);
         order.verify(postgresArchiveService).createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1);
-        order.verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        order.verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         order.verify(tasks).setBackfillStatus(
                 DB_NAME_1, TeknologiEnum.POSTGRESQL, BackfillStatus.COLD_STORAGE_COMPLETED);
         verify(metrics).incrementColdStorageSuccess();
@@ -366,7 +366,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void completesTaskWhenNoPostgresBacklogsFound() throws IOException {
         postgresTask(auditloggTaskDTO1, DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
         when(postgresArchiveService.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO1))
                 .thenReturn(archives(DB_NAME_1, true));
@@ -374,7 +374,7 @@ class ScheduledColdStorageTransferTest {
         scheduler.transferColdStorageLogsForEligibleTasks();
 
         verify(uploader).uploadLocalFilesToArchiveBucket(auditloggTaskDTO1, List.of());
-        verify(postgresArchiveService).deleteArchivedSourceFiles(auditloggTaskDTO1);
+        verify(postgresArchiveService).deleteRemoteSourceFiles(auditloggTaskDTO1);
         verify(tasks).setBackfillStatus(
                 DB_NAME_1, TeknologiEnum.POSTGRESQL, BackfillStatus.COLD_STORAGE_COMPLETED);
         verify(metrics).incrementColdStorageSuccess();
@@ -384,7 +384,7 @@ class ScheduledColdStorageTransferTest {
     @Test
     void cleanupFailureDoesNotTurnSuccessfulPublicationIntoTransferFailure() throws IOException {
         when(auditloggTaskDTO1.getDbname()).thenReturn(DB_NAME_1);
-        when(tasks.findActiveTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
+        when(tasks.findTasksByBackfillStatus(BackfillStatus.COLD_STORAGE_REQUESTED))
                 .thenReturn(List.of(auditloggTaskDTO1));
 
         var archives = archives(DB_NAME_1, false);

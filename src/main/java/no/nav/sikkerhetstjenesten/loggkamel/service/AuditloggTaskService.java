@@ -100,10 +100,9 @@ public class AuditloggTaskService {
                 .toList();
     }
 
-    public List<AuditloggTaskDTO> findActiveTasksByBackfillStatus(BackfillStatus backfillStatus) {
+    public List<AuditloggTaskDTO> findTasksByBackfillStatus(BackfillStatus backfillStatus) {
         return adapter.findTasksByBackfillStatuses(List.of(backfillStatus)).stream()
                 .filter(AuditloggTaskDTO::getFiksa)
-                .filter(this::taskHasAnActiveForwardingCategory)
                 .toList();
     }
 

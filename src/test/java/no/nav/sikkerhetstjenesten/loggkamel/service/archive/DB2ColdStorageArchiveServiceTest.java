@@ -41,7 +41,6 @@ class DB2ColdStorageArchiveServiceTest {
     private static final String SQL_STATEMENT_2 = "sql statement 2";
     private static final String TEMP_DIRECTORY_PREFIX = "loggkamel-scheduled-cold-storage-";
     private static final Instant UPDATED_IN_APRIL = Instant.parse("2026-04-01T00:00:00Z");
-    private static final Instant UPDATED_BEFORE_START = Instant.parse("2025-12-31T22:00:00Z");
     private static final Instant UPDATED_AT_UTC_DAY_END = Instant.parse("2026-02-01T23:30:00Z");
     private static final LocalDateTime PERIOD_START = LocalDateTime.of(2026, 1, 1, 0, 0);
     private static final LocalDateTime JANUARY_TIMESTAMP = LocalDateTime.of(2026, 1, 2, 0, 0);
@@ -61,6 +60,16 @@ class DB2ColdStorageArchiveServiceTest {
     @BeforeEach
     void setUp() {
         service = new DB2ColdStorageArchiveService(proxyService, objectMapper, ZoneId.of("Europe/Oslo"));
+    }
+
+    @Test
+    void isNoOpWhenCalledOnInactiveTask() {
+        stubInactiveColdStorageTask(UPDATED_AT_UTC_DAY_END);
+
+        try (TemporaryLocalArchive archives = service.createLocalArchiveOfColdStorageLogs(auditloggTaskDTO)) {
+            assertTrue(archives.archivePaths().isEmpty());
+            assertThrows(UnsupportedOperationException.class, () -> archives.archivePaths().add(JANUARY_ARCHIVE_PATH));
+        }
     }
 
     @Test
@@ -211,6 +220,17 @@ class DB2ColdStorageArchiveServiceTest {
         when(auditloggTaskDTO.getDbname()).thenReturn(DB_NAME);
         when(auditloggTaskDTO.getTeknologi()).thenReturn(TeknologiEnum.DB2);
         when(auditloggTaskDTO.getBackfill()).thenReturn(BackfillStatus.COLD_STORAGE_REQUESTED);
+        lenient().when(auditloggTaskDTO.getLoggingEndringer()).thenReturn(true);
+        lenient().when(auditloggTaskDTO.getLoggingLeseoperasjoner()).thenReturn(true);
+    }
+
+    private void stubInactiveColdStorageTask(Instant updated) {
+        when(auditloggTaskDTO.getUpdated()).thenReturn(updated);
+        when(auditloggTaskDTO.getDbname()).thenReturn(DB_NAME);
+        when(auditloggTaskDTO.getTeknologi()).thenReturn(TeknologiEnum.DB2);
+        when(auditloggTaskDTO.getBackfill()).thenReturn(BackfillStatus.COLD_STORAGE_REQUESTED);
+        when(auditloggTaskDTO.getLoggingEndringer()).thenReturn(false);
+        when(auditloggTaskDTO.getLoggingLeseoperasjoner()).thenReturn(false);
     }
 
     private static List<DB2AuditloggLineDTO> maxSizePacketOfJanuaryLogs() {
