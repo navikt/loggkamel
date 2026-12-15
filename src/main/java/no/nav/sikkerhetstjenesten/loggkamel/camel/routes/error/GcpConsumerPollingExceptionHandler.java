@@ -7,21 +7,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
+import static org.apache.camel.component.google.storage.GoogleCloudStorageConstants.OBJECT_NAME;
+
 /**
- * Custom ExceptionHandler for exceptions thrown during the GCS consumer's polling phase (i.e., before
- * an exchange enters the Camel route). These exceptions are not reachable by the route's {@code onException}
- * handlers; a dedicated {@code ExceptionHandler} bean wired into the consumer endpoint URI is required.
- *
- * <p>The most common expected exception in a competing-consumers setup with {@code deleteAfterRead=true}
- * is a {@link StorageException} with HTTP 404: another instance has already consumed and deleted the object
- * by the time this consumer tries to download its body. This is treated as a normal operating condition and
- * logged at DEBUG level rather than WARN.
- *
- * <p>All other exceptions are logged at WARN with full details so genuinely unexpected polling errors
- * remain visible.
- *
- * <p>Reference this bean in any GCS consumer endpoint URI with:
- * {@code &exceptionHandler=#gcpConsumerPollingExceptionHandler}
+ * Reports polling errors outside the route's exception handling. Only an object-specific 404 is an
+ * expected competing-consumer race; a listing 404 can mean that the bucket does not exist.
  */
 @Component("gcpConsumerPollingExceptionHandler")
 public class GcpConsumerPollingExceptionHandler implements ExceptionHandler {
@@ -43,11 +33,10 @@ public class GcpConsumerPollingExceptionHandler implements ExceptionHandler {
     public void handleException(String message, Exchange exchange, Throwable exception) {
         StorageException storageException = findStorageException(exception);
 
-        if (storageException != null && storageException.getCode() == HTTP_NOT_FOUND) {
+        if (storageException != null && storageException.getCode() == HTTP_NOT_FOUND
+                && exchange != null && exchange.getMessage().getHeader(OBJECT_NAME) != null) {
             log.debug(
-                "Ignoring 404 Not Found during GCS consumer polling — object was likely already " +
-                "consumed and deleted by a competing instance. This is expected behaviour. " +
-                "Component message: {}",
+                "Object disappeared during GCS consumption, likely deleted by a competing instance. Component message: {}",
                 message
             );
         } else {
@@ -59,10 +48,6 @@ public class GcpConsumerPollingExceptionHandler implements ExceptionHandler {
         }
     }
 
-    /**
-     * Walks the exception cause chain looking for a {@link StorageException}.
-     * The Camel component sometimes wraps the original exception in a runtime wrapper.
-     */
     private StorageException findStorageException(Throwable exception) {
         Throwable current = exception;
         while (current != null) {
@@ -74,4 +59,3 @@ public class GcpConsumerPollingExceptionHandler implements ExceptionHandler {
         return null;
     }
 }
-

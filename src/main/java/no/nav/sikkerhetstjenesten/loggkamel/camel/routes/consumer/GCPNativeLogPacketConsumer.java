@@ -20,6 +20,9 @@ public class GCPNativeLogPacketConsumer extends NativeLogPacketConsumer {
     @Value("${routing.packet.bucket}")
     private String logPacketConsumerUri;
 
+    @Value("${routing.packet.poller}")
+    private String logPacketPollingUri;
+
     public GCPNativeLogPacketConsumer(
             NativeLogPacketConsumerProcessor consumerProcessor,
             InputStreamReader inputStreamReader,
@@ -39,6 +42,6 @@ public class GCPNativeLogPacketConsumer extends NativeLogPacketConsumer {
                 .log(LoggingLevel.INFO, "Deleting consumed source object ${header.LoggkamelFilename} from consumer bucket")
                 .to(logPacketConsumerUri);
 
-        configureConsumer(logPacketConsumerUri, consumerProcessor::populateGCPFilenameHeader, consumerProcessor::writePendingLogEntries);
+        configureConsumer(logPacketPollingUri, consumerProcessor::populateGCPFilenameHeader, consumerProcessor::writePendingLogEntries);
     }
 }

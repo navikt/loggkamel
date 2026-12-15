@@ -3,6 +3,7 @@ package no.nav.sikkerhetstjenesten.loggkamel.config;
 import com.google.cloud.storage.Storage;
 import com.google.cloud.storage.StorageOptions;
 import no.nav.boot.conditionals.ConditionalOnGCP;
+import no.nav.sikkerhetstjenesten.loggkamel.camel.component.storage.FirstPageStorageComponent;
 import org.apache.camel.component.google.storage.GoogleCloudStorageComponent;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -32,6 +33,14 @@ public class GcpConfig {
         component.setAutowiredEnabled(false);
         component.getConfiguration().setStorageClient(storage);
         component.getConfiguration().setAutoCreateBucket(false);
+        return component;
+    }
+
+    @Bean("first-page-storage")
+    public FirstPageStorageComponent firstPageStorageComponent(
+            @Qualifier("serviceLocalGcpStorage") Storage storage) {
+        FirstPageStorageComponent component = new FirstPageStorageComponent(storage);
+        component.setAutowiredEnabled(false);
         return component;
     }
 }

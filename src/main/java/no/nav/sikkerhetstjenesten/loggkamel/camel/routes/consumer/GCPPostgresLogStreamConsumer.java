@@ -20,6 +20,9 @@ public class GCPPostgresLogStreamConsumer extends PostgresLogStreamConsumer {
     @Value("${routing.postgres.consumer}")
     private String postgresStreamConsumerUri;
 
+    @Value("${routing.postgres.poller}")
+    private String postgresStreamPollingUri;
+
     public GCPPostgresLogStreamConsumer(
             PostgresLogStreamConsumerProcessor consumerProcessor,
             InputStreamReader inputStreamReader,
@@ -39,6 +42,6 @@ public class GCPPostgresLogStreamConsumer extends PostgresLogStreamConsumer {
                 .log(LoggingLevel.INFO, "Deleting consumed source object ${header.originalFilename} from consumer bucket")
                 .to(postgresStreamConsumerUri);
 
-        configureConsumer(postgresStreamConsumerUri, consumerProcessor::initializeGCPConsumerState);
+        configureConsumer(postgresStreamPollingUri, consumerProcessor::initializeGCPConsumerState);
     }
 }
