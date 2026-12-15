@@ -41,9 +41,6 @@ public class FirstPageStorageEndpoint extends ScheduledPollEndpoint {
 
     // Called reflexively by Camel, necessary even if it seems unused
     public void setPageSize(int pageSize) {
-        if (pageSize < 1 || pageSize > 1000) {
-            throw new IllegalArgumentException("Polling pageSize must be between 1 and 1000");
-        }
         this.pageSize = pageSize;
     }
 
