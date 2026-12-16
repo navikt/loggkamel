@@ -9,10 +9,12 @@ loggkamel-proxy:
 routing:
   postgres:
     consumer-bucket-name: "loggkamel-prod-postgresql-consumer"
+    poller: "first-page-storage:${routing.postgres.consumer-bucket-name}?pageSize=100&exceptionHandler=#gcpConsumerPollingExceptionHandler"
     consumer: "google-storage://${routing.postgres.consumer-bucket-name}?deleteAfterRead=false&exceptionHandler=#gcpConsumerPollingExceptionHandler&includeBody=false"
     invalid-message: "loggkamel-prod-postgresql-invalid-message"
   packet:
     bucket-name: "loggkamel-prod-logglines"
+    poller: "first-page-storage:${routing.packet.bucket-name}?pageSize=100&exceptionHandler=#gcpConsumerPollingExceptionHandler"
     bucket: "google-storage://${routing.packet.bucket-name}?deleteAfterRead=false&exceptionHandler=#gcpConsumerPollingExceptionHandler&includeBody=false"
     invalid-message: "loggkamel-prod-logglines-invalid-message"
 
